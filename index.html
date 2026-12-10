@@ -3375,17 +3375,22 @@
                 .replace(/"/g, '&quot;')
                 .replace(/'/g, '&#39;');
 
+            // Ambil AWB Warning yang Last Scan-nya lebih dari 7 hari.
             const warningRows = data
                 .filter(row => row._ui_status === 'Warning' && !window.isClaimHilang(row))
                 .map(row => {
                     const dateObj = window.parseCustomDate(row['Last Scan']);
                     if (!dateObj) return null;
+
                     const diffDays = Math.floor((now - dateObj.getTime()) / oneDayMs);
                     if (diffDays <= 7) return null;
+
                     return {
                         awb: row.AWB || row.awb || row['No. Resi'] || '-',
                         hub: (row.hub_operator_internal || '').toString().trim() || 'HUB TIDAK TERSEDIA',
                         opcode: row['Update Opcode'] || row.latest_op_code || row.fop_code_internal || '-',
+                        // Kolom baru: staging destinasi diambil dari field destination_staging.
+                        staging: (row.destination_staging || '').toString().trim() || '-',
                         nik: row.latest_opcode_nik || '-',
                         name: window.getNikName(row.latest_opcode_nik) || '',
                         lastScan: window.formatStandardDate(row['Last Scan']),
@@ -3398,11 +3403,15 @@
                 .sort((a, b) => b.age - a.age || String(a.hub).localeCompare(String(b.hub)));
 
             window.warningOver7DaysRows = warningRows;
-            if (countBadge) countBadge.textContent = `${warningRows.length.toLocaleString('id-ID')} Resi`;
 
-            // Ringkas jumlah AWB Warning >7 hari berdasarkan HUB untuk tabel pendamping.
+            if (countBadge) {
+                countBadge.textContent = `${warningRows.length.toLocaleString('id-ID')} Resi`;
+            }
+
+            // Ringkasan jumlah AWB Warning >7 hari berdasarkan HUB.
             if (hubTable) {
                 const hubSummary = {};
+
                 warningRows.forEach(row => {
                     const hubKey = row.hub || 'HUB TIDAK TERSEDIA';
                     hubSummary[hubKey] = (hubSummary[hubKey] || 0) + 1;
@@ -3430,25 +3439,36 @@
                             <td><span class="inline-flex min-w-[42px] items-center justify-center rounded-lg bg-orange-50 text-orange-700 border border-orange-100 px-3 py-1.5 font-black">${item.count.toLocaleString('id-ID')}</span></td>
                         </tr>`;
                     });
+
                     hubHtml += `<tr class="bg-slate-100/70">
                         <td class="text-left font-black text-slate-800 border-t-2 border-slate-200">TOTAL</td>
                         <td class="font-black text-orange-800 bg-orange-100/70 border-t-2 border-slate-200">${warningRows.length.toLocaleString('id-ID')}</td>
                     </tr>`;
                 }
+
                 hubHtml += '</tbody>';
                 hubTable.innerHTML = hubHtml;
             }
 
+            // Header tabel: STAGING DESTINASI diletakkan setelah OPCODE.
             const thead = `
                 <colgroup>
-                    <col style="width:16%"><col style="width:7%"><col style="width:7%"><col style="width:12%">
-                    <col style="width:9%"><col style="width:7%"><col style="width:34%"><col style="width:8%">
+                    <col style="width:15%">
+                    <col style="width:6%">
+                    <col style="width:7%">
+                    <col style="width:10%">
+                    <col style="width:12%">
+                    <col style="width:9%">
+                    <col style="width:6%">
+                    <col style="width:27%">
+                    <col style="width:8%">
                 </colgroup>
                 <thead>
                     <tr>
                         <th class="bg-slate-50 text-left text-slate-500">NO. RESI / AWB</th>
                         <th class="bg-slate-50 text-slate-500">HUB</th>
                         <th class="bg-indigo-50 text-indigo-700">OPCODE</th>
+                        <th class="bg-violet-50 text-violet-700">STAGING DESTINASI</th>
                         <th class="bg-sky-50 text-sky-700">NIK SCAN / NAMA</th>
                         <th class="bg-slate-50 text-slate-500">LAST SCAN</th>
                         <th class="bg-rose-50 text-rose-700">USIA</th>
@@ -3457,9 +3477,11 @@
                     </tr>
                 </thead>`;
 
+            // Isi tabel.
             let tbody = '<tbody>';
+
             if (!warningRows.length) {
-                tbody += '<tr><td colspan="8" class="py-8 text-center text-slate-400 font-bold">Tidak ada resi Warning lebih dari 7 hari</td></tr>';
+                tbody += '<tr><td colspan="9" class="py-8 text-center text-slate-400 font-bold">Tidak ada resi Warning lebih dari 7 hari</td></tr>';
             } else {
                 warningRows.forEach(row => {
                     tbody += `
@@ -3467,6 +3489,7 @@
                             <td class="text-left font-extrabold text-indigo-900" style="overflow-wrap:anywhere;">${escapeHtml(row.awb)}</td>
                             <td class="font-bold text-slate-600">${escapeHtml(row.hub)}</td>
                             <td><span class="inline-flex bg-indigo-50 border border-indigo-100 text-indigo-700 font-mono text-[9px] px-1.5 py-1 rounded-lg font-bold">${escapeHtml(row.opcode)}</span></td>
+                            <td><span class="inline-flex bg-violet-50 border border-violet-100 text-violet-700 font-mono text-[9px] px-1.5 py-1 rounded-lg font-bold">${escapeHtml(row.staging)}</span></td>
                             <td class="text-center">
                                 <span class="inline-flex bg-sky-50 border border-sky-100 text-sky-700 font-mono text-[9px] px-1.5 py-1 rounded-lg font-bold">${escapeHtml(row.nik)}</span>
                                 ${row.name ? `<div class="text-[9px] text-slate-600 font-bold mt-1">${escapeHtml(row.name)}</div>` : ''}
@@ -3497,6 +3520,7 @@
                         </tr>`;
                 });
             }
+
             tbody += '</tbody>';
             table.innerHTML = thead + tbody;
         };
